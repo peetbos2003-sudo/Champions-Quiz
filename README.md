@@ -7,10 +7,10 @@ The quiz master runs the beamer from a laptop; five teams answer on one phone ea
 
 | Who | Address |
 |---|---|
-| Teams (in the QR code) | `https://peetbos2003-sudo.github.io/champions-quiz/` |
-| Quiz master: choose screen | `…/champions-quiz/#host` |
-| Beamer | `…/champions-quiz/#beamer` |
-| Remote | `…/champions-quiz/#remote` |
+| Teams (in the QR code) | `https://peetbos2003-sudo.github.io/Champions-Quiz/` |
+| Quiz master: choose screen | `…/Champions-Quiz/#host` |
+| Beamer | `…/Champions-Quiz/#beamer` |
+| Remote | `…/Champions-Quiz/#remote` |
 
 The quiz master pages ask for the host PIN once; the device remembers it.
 
