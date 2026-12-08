@@ -250,11 +250,12 @@ function shrinkImage(file){return new Promise((res,rej)=>{const url=URL.createOb
 async function uploadPhotos(files){
   S.photoErr="";
   for(const f of files){
-    const k=photoKey(f.name);S.photoBusy=`Bezig met ${f.name}…`;render();
+    const k=photoKey(f.name);S.photoBusy=`Bezig met ${f.name}… (${files.indexOf(f)+1} van ${files.length})`;render();
     try{const d=await shrinkImage(f);await rpc("host_save_photo",{p_pin:S.pin,p_name:k,p_data:d});S.photos[k]=d}
     catch(e){S.photoErr=`${f.name}: ${e.message||e}`}
   }
   S.photoBusy="";await loadPhotoList();
+  if(!S.photoErr)S.photoDone=`${files.length} foto${files.length>1?"'s":""} geüpload.`;render();
 }
 async function loadAnswers(){if(isHost())S.answers=(await rpc("host_answers",{p_pin:S.pin}))||[]}
 async function syncClock(){try{const t0=Date.now();const st=await rpc("server_time");const t1=Date.now();S.offset=ts(st)-(t0+t1)/2}catch(e){}}
@@ -562,9 +563,13 @@ function photoPanel(){
   const have=new Set((S.photoList||[]).map(p=>p.name));
   if(S.photoErr==="setup")return `<div class="panel"><div class="eyebrow">Foto's</div><p class="err">Foto's werken pas na de nieuwe database-setup. Voer setup.sql opnieuw uit in Supabase (SQL Editor → Run).</p></div>`;
   return `<div class="panel"><div class="eyebrow">Foto's</div>
-    ${need.length?`<div class="mlist">${need.map(n=>`<div class="mrow"><div class="who"><span>${esc(n)}</span></div><div>${have.has(n)?'<span class="mark-ok">✓ geüpload</span>':'<span class="mark-no">nog niet</span>'}</div></div>`).join("")}</div>`:`<p class="note">Nog geen foto's nodig in de vragen.</p>`}
+    ${(()=>{const all=[...new Set([...need,...have])];if(!all.length)return `<p class="note">Nog geen foto's geüpload.</p>`;
+      return `<div class="mlist">${all.map(n=>{const st=have.has(n)&&need.includes(n)?'<span class="mark-ok">✓ geüpload</span>':have.has(n)?'<span class="note">✓ geüpload, nog niet in een vraag</span>':'<span class="mark-no">nog niet geüpload</span>';
+        const src=have.has(n)?photoSrc(n):null;
+        return `<div class="mrow"><div class="who">${src?`<img src="${src}" alt="" style="width:56px;height:42px;object-fit:cover;border-radius:3px">`:""}<span>${esc(n)}</span></div><div>${st}</div></div>`}).join("")}</div>`})()}
+    ${S.photoList&&S.photoList.length?`<p class="note tab">${S.photoList.length} foto's opgeslagen.</p>`:""}
     <label class="f" for="photofile">Kies foto's (bestandsnaam = naam in de kolom Foto)<input class="in" id="photofile" type="file" accept="image/*" multiple></label>
-    ${S.photoBusy?`<p class="note">${esc(S.photoBusy)}</p>`:""}${S.photoErr?`<p class="err">${esc(S.photoErr)}</p>`:""}
+    ${S.photoBusy?`<p class="note">${esc(S.photoBusy)}</p>`:S.photoDone?`<p class="mark-ok">${esc(S.photoDone)}</p>`:""}${S.photoErr?`<p class="err">${esc(S.photoErr)}</p>`:""}
     <p class="note">De foto's worden verkleind en privé opgeslagen. Alleen de beamer toont ze.</p></div>`;
 }
 function viewRemote(){
