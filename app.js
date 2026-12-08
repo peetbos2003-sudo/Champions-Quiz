@@ -235,7 +235,7 @@ async function loadTeams(){const {data,error}=await sb.from("teams").select("*")
 async function loadLockins(){const {data,error}=await sb.from("lockins").select("*");if(error)throw error;S.lockins=data||[]}
 async function loadHost(){if(!isHost())return;S.questions=(await rpc("host_get_questions",{p_pin:S.pin}))||[];S.answers=(await rpc("host_answers",{p_pin:S.pin}))||[];loadPhotoList()}
 const photoKey=n=>String(n||"").trim().toLowerCase().replace(/\.(jpe?g|png|gif|webp|heic|heif)$/,"");
-async function loadPhotoList(){try{S.photoList=(await rpc("host_list_photos",{p_pin:S.pin}))||[];S.photoErr=""}catch(e){S.photoList=null;S.photoErr="setup"}render()}
+async function loadPhotoList(){try{S.photoList=(await rpc("host_list_photos",{p_pin:S.pin}))||[];if(S.photoErr==="setup")S.photoErr=""}catch(e){S.photoList=null;S.photoErr="setup"}render()}
 const photoReq={};
 function photoSrc(name){
   const k=photoKey(name);if(!k||!isHost())return null;
@@ -248,14 +248,15 @@ function shrinkImage(file){return new Promise((res,rej)=>{const url=URL.createOb
     c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL("image/jpeg",.85))};
   img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("Dit bestand kan de browser niet openen. Sla het op als JPG of PNG."))};img.src=url})}
 async function uploadPhotos(files){
-  S.photoErr="";
+  S.photoErr="";S.photoDone="";const errs=[];let okN=0;
   for(const f of files){
     const k=photoKey(f.name);S.photoBusy=`Bezig met ${f.name}… (${files.indexOf(f)+1} van ${files.length})`;render();
-    try{const d=await shrinkImage(f);await rpc("host_save_photo",{p_pin:S.pin,p_name:k,p_data:d});S.photos[k]=d}
-    catch(e){S.photoErr=`${f.name}: ${e.message||e}`}
+    try{const d=await shrinkImage(f);await rpc("host_save_photo",{p_pin:S.pin,p_name:k,p_data:d});S.photos[k]=d;okN++}
+    catch(e){errs.push(`${f.name}: ${/host_save_photo|schema cache|PGRST202/i.test(e.message||"")?"de database kent de foto-opslag nog niet. Voer de nieuwe setup.sql uit in Supabase.":(e.message||e)}`)}
   }
   S.photoBusy="";await loadPhotoList();
-  if(!S.photoErr)S.photoDone=`${files.length} foto${files.length>1?"'s":""} geüpload.`;render();
+  if(errs.length)S.photoErr=errs.join(" · ");
+  if(okN)S.photoDone=`${okN} foto${okN>1?"'s":""} geüpload.`;render();
 }
 async function loadAnswers(){if(isHost())S.answers=(await rpc("host_answers",{p_pin:S.pin}))||[]}
 async function syncClock(){try{const t0=Date.now();const st=await rpc("server_time");const t1=Date.now();S.offset=ts(st)-(t0+t1)/2}catch(e){}}
@@ -568,7 +569,7 @@ function photoPanel(){
         const src=have.has(n)?photoSrc(n):null;
         return `<div class="mrow"><div class="who">${src?`<img src="${src}" alt="" style="width:56px;height:42px;object-fit:cover;border-radius:3px">`:""}<span>${esc(n)}</span></div><div>${st}</div></div>`}).join("")}</div>`})()}
     ${S.photoList&&S.photoList.length?`<p class="note tab">${S.photoList.length} foto's opgeslagen.</p>`:""}
-    <label class="f" for="photofile">Kies foto's (bestandsnaam = naam in de kolom Foto)<input class="in" id="photofile" type="file" accept="image/*" multiple></label>
+    <button class="btn small" data-act="pick-photos" ${S.photoBusy?"disabled":""}>Foto's kiezen…</button><p class="note">Bestandsnaam = naam in de kolom Foto.</p>
     ${S.photoBusy?`<p class="note">${esc(S.photoBusy)}</p>`:S.photoDone?`<p class="mark-ok">${esc(S.photoDone)}</p>`:""}${S.photoErr?`<p class="err">${esc(S.photoErr)}</p>`:""}
     <p class="note">De foto's worden verkleind en privé opgeslagen. Alleen de beamer toont ze.</p></div>`;
 }
@@ -652,6 +653,7 @@ document.addEventListener("click",e=>{
   if(a==="next")go(nextStep());
   else if(a==="prev")go(prevStep());
   else if(a==="alt")go(altStep());
+  else if(a==="pick-photos")photoInput.click();
   else if(a==="import-sheet"){const t=document.getElementById("qsheet")?.value||"";const list=parseSheet(t);
     if(!list.length){S.err="Ik vond geen vragen in wat je plakte. Kopieer de rijen vanaf kolom A, met de vraag in kolom C.";render();return}
     S.err="";saveQuestions(list).then(()=>{const el=document.getElementById("qsheet");if(el)el.value=""})}
@@ -686,7 +688,9 @@ document.addEventListener("keydown",e=>{
   else if(e.key==="s"||e.key==="S"){if(phase()==="reveal")go({phase:"scores",q:curIdx()})}
   else if(e.key==="m"||e.key==="M"){SND.on=!SND.on;ls("champ-sound",SND.on?"on":"off");setTimeout(()=>{play("ding");render()},120)}
 });
-document.addEventListener("change",e=>{if(e.target.id==="photofile"&&e.target.files?.length){const f=[...e.target.files];e.target.value="";uploadPhotos(f)}});
+/* the file picker lives outside the re-rendered area, so a refresh while Finder is open cannot lose the selection */
+const photoInput=document.createElement("input");photoInput.type="file";photoInput.accept="image/*";photoInput.multiple=true;photoInput.hidden=true;document.body.appendChild(photoInput);
+photoInput.addEventListener("change",()=>{if(photoInput.files?.length){const f=[...photoInput.files];photoInput.value="";uploadPhotos(f)}});
 window.addEventListener("hashchange",()=>{S.err="";render()});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh(isHost())});
 
