@@ -310,7 +310,7 @@ async function go(step){
     if(step.phase==="lobby"){patch.current=null;patch.reveal=null}
     else if(step.phase==="preview"){patch.current=publicQ(Q[step.q],step.q);patch.reveal=step.answer?{...revealFor(Q[step.q]),results:{}}:null}
     else if(step.phase==="question"){patch.current=publicQ(Q[step.q],step.q);patch.reveal=null;patch.scores=computeScores(step.q-1);if(!step.keep)patch.start=true}
-    else{await loadAnswers();patch.current=publicQ(Q[step.q],step.q);patch.reveal=revealFor(Q[step.q]);patch.scores=computeScores(step.q)}
+    else{if(Q[step.q])AUTO.done.add(Q[step.q].id);await loadAnswers();patch.current=publicQ(Q[step.q],step.q);patch.reveal=revealFor(Q[step.q]);patch.scores=computeScores(step.q)}
     await rpc("host_set_state",{p_pin:S.pin,p_state:patch});
     await loadState();
   }catch(e){S.err="Dat lukte niet: "+(e.message||e)}
@@ -329,7 +329,7 @@ async function markAnswer(qid,slot,val){
 }
 async function resetGame(){
   S.busy=true;S.confirmReset=false;render();
-  try{await rpc("host_reset",{p_pin:S.pin});S.seen.clear();await refresh(true)}catch(e){S.err="Reset lukte niet: "+(e.message||e)}
+  try{await rpc("host_reset",{p_pin:S.pin});S.seen.clear();AUTO.done.clear();await refresh(true)}catch(e){S.err="Reset lukte niet: "+(e.message||e)}
   S.busy=false;render();
 }
 async function saveQuestions(list){
@@ -493,6 +493,7 @@ function hostBar(){
     ${phase()==="reveal"&&n?.phase!=="scores"?`<button class="btn ghost small" data-act="scores">Tussenstand</button>`:""}
     <button class="btn ghost small" data-act="fs">Volledig scherm</button>
     <button class="btn ghost small" data-act="sound" aria-pressed="${SND.on}">${!SND.on?"Geluid uit":soundReady()?"Geluid aan":"Klik voor geluid"}</button>${conf}
+    <button class="btn ghost small" data-act="auto" aria-pressed="${AUTO.on}">Antwoord vanzelf: ${AUTO.on?"aan":"uit"}</button>
     <span class="keys">Spatie = verder · ← terug · S = stand · M = geluid</span></div>`;
 }
 function viewBeamer(){
@@ -592,6 +593,7 @@ function viewRemote(){
     ${qPanel}
     <div class="rowbtns"><button class="btn ghost" data-act="prev" ${prevStep()?"":"disabled"}>${p==="preview"?"Stop voorbeeld":"◀ Terug"}</button>${n?`<button class="btn" data-act="next" ${S.busy?"disabled":""}>${n.label} ▶</button>`:""}</div>
     ${alt?`<button class="btn ghost" data-act="alt">${alt.label}</button>`:""}
+    <button class="btn ghost small" data-act="auto" aria-pressed="${AUTO.on}">Antwoord vanzelf tonen: ${AUTO.on?"aan":"uit"}</button>
     ${p==="reveal"?`<button class="btn ghost" data-act="scores">Toon tussenstand</button>`:""}
     <div class="panel"><div class="eyebrow">Stand</div>${ranking().map((t,i)=>`<div class="kv"><dt class="tab">${ord(i+1)}</dt><dd>${dot(t.slot)} ${esc(t.name)} · <b class="tab">${t.score}</b></dd></div>`).join("")||`<p class="note">Nog geen teams.</p>`}</div>
     ${S.confirmReset?`<div class="panel"><p>Alle teams en antwoorden wissen en terug naar de lobby?</p><div class="rowbtns"><button class="btn" data-act="reset-yes">Ja, wissen</button><button class="btn ghost" data-act="reset-no">Annuleer</button></div></div>`:`<button class="btn ghost" data-act="reset">Reset spel</button>`}
@@ -635,6 +637,16 @@ function tick(){
   if(txt){txt.textContent=Math.max(0,Math.ceil(left/1000));document.getElementById("timer").classList.toggle("late",left<=5000)}
   if(bar)bar.style.transform=`scaleX(${f})`;
   if(S.view==="team"&&left<-2000&&S.lateFor!==c.id){S.lateFor=c.id;render()}
+  autoReveal(c,left);
+}
+/* reveal by itself once every team has locked in, or when the time is up */
+const AUTO={on:ls("champ-auto")!=="off",done:new Set(),at:0,qid:null};
+function autoReveal(c,left){
+  if(!AUTO.on||!isHost()||!["beamer","remote"].includes(S.view)||S.busy||AUTO.done.has(c.id))return;
+  const tot=joined().length,allIn=tot>0&&lockinsFor(c.id).length>=tot,timeUp=left<-3500;
+  if(!allIn&&!timeUp){AUTO.qid=null;return}
+  if(AUTO.qid!==c.id){AUTO.qid=c.id;AUTO.at=Date.now()+(allIn?2500:0)}
+  if(Date.now()>=AUTO.at){AUTO.done.add(c.id);AUTO.qid=null;go({phase:"reveal",q:curIdx()})}
 }
 setInterval(tick,250);
 let idleT;
@@ -653,6 +665,7 @@ document.addEventListener("click",e=>{
   if(a==="next")go(nextStep());
   else if(a==="prev")go(prevStep());
   else if(a==="alt")go(altStep());
+  else if(a==="auto"){AUTO.on=!AUTO.on;ls("champ-auto",AUTO.on?"on":"off");render()}
   else if(a==="pick-photos")photoInput.click();
   else if(a==="import-sheet"){const t=document.getElementById("qsheet")?.value||"";const list=parseSheet(t);
     if(!list.length){S.err="Ik vond geen vragen in wat je plakte. Kopieer de rijen vanaf kolom A, met de vraag in kolom C.";render();return}
