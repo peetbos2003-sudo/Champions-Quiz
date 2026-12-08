@@ -24,24 +24,18 @@ The quiz master pages ask for the host PIN once; the device remembers it.
    Never put the PIN in this repository: it is public.
 3. **Website:** on GitHub, *Settings → Pages → Branch: main, folder: / (root) → Save*.
 
-## Questions
+## Questions and photos
 
-Load them from the remote (`#remote`): paste a JSON list and click *Vragen opslaan*.
-Questions and answers are stored in the private part of the database, not in this repository.
+Everything happens on the remote (`#remote`), in the lobby:
 
-```json
-[
-  {"round": "Ronde 1", "type": "mc", "nl": "Vraag?", "en": "Question?",
-   "options": [{"nl": "A", "en": "A"}, {"nl": "B"}, {"nl": "C"}, {"nl": "D"}],
-   "answer": 1, "points": 1, "seconds": 30},
-  {"round": "Ronde 1", "type": "open", "nl": "…", "answer": "Rudolph", "accept": ["Rudolf"]},
-  {"round": "Ronde 2", "type": "estimate", "nl": "…", "answer": 8849, "unit": "m", "points": 2, "seconds": 40}
-]
-```
+- **Questions:** in the "Kerstquiz vragen" sheet, select the rows (columns A to P, header row may be included), copy, and paste them under *Vragen uit de sheet*. Click *Vragen laden*. This replaces the current questions. The list then shows each question with any warnings (missing answer, missing photo).
+- **Preview:** *Toon op beamer* shows a question on the beamer without timer or answers; *Met antwoord* shows the answer too. *Stop voorbeeld* goes back to the lobby.
+- **Photos:** upload them under *Foto's*. The file name must match the *Foto* column (the extension doesn't matter). Photos are shrunk and stored privately; only the beamer shows them.
+- Rounds starting with **Extra** or **Reserve** are reserve questions: after the last regular question the quiz goes to the finale, with a button to play a reserve question first. A round starting with **Test** is a warm-up that scores no points.
 
-- `type`: `mc` (multiple choice, `answer` = option number starting at 0), `open` (typed answer; exact matches score automatically, the quiz master can mark others right or wrong), `estimate` (closest wins).
-- Correct answer = `points`; the fastest correct team gets +1 extra (not on estimates).
-- A new `round` name triggers the standings screen before the round starts.
+Scoring: correct answer = *Punten*; fastest correct answer +1 (multiple choice and open). Estimate: everyone within the margin scores, or without margin the closest team. Multiple answers: points per correct answer, up to *Aantal antwoorden*. The quiz master can mark any non-multiple-choice answer right or wrong.
+
+The database setup changed on 8 December (photos): run `setup.sql` once more in Supabase. It keeps your PIN, teams and questions.
 
 ## Before the party
 

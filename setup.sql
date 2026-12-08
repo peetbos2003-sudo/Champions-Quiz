@@ -53,6 +53,7 @@ create table if not exists private.answers (
 create table if not exists private.questions (id int primary key default 1 check (id = 1), list jsonb not null default '[]'::jsonb);
 insert into private.questions (id) values (1) on conflict do nothing;
 create table if not exists private.host (id int primary key default 1 check (id = 1), pin_hash text);
+create table if not exists private.photos (name text primary key, data text not null, updated_at timestamptz not null default now());
 
 -- ---------- row level security: read-only for everyone ----------
 alter table public.game_state enable row level security;
@@ -120,7 +121,7 @@ begin
      or not exists (select 1 from public.teams where slot = p_slot) then
     return 'auth';
   end if;
-  if char_length(coalesce(p_value::text, '')) > 300 then return 'invalid'; end if;
+  if char_length(coalesce(p_value::text, '')) > 600 then return 'invalid'; end if;
   select * into s from public.game_state where id = 1;
   if s.phase <> 'question' or s.current is null or s.started_at is null then return 'closed'; end if;
   v_qid  := s.current->>'id';
@@ -195,6 +196,38 @@ begin
   update private.answers set mark = p_mark where qid = p_qid and slot = p_slot;
 end $$;
 
+-- ---------- photos (stored privately, only the quiz master can read them) ----------
+create or replace function public.host_save_photo(p_pin text, p_name text, p_data text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_host(p_pin) then raise exception 'not_host'; end if;
+  if coalesce(char_length(p_name),0) = 0 or char_length(p_name) > 120 then raise exception 'bad_name'; end if;
+  if p_data not like 'data:image/%' or char_length(p_data) > 3000000 then raise exception 'bad_image'; end if;
+  insert into private.photos (name, data) values (lower(p_name), p_data)
+  on conflict (name) do update set data = excluded.data, updated_at = now();
+end $$;
+
+create or replace function public.host_get_photo(p_pin text, p_name text) returns text
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_host(p_pin) then raise exception 'not_host'; end if;
+  return (select data from private.photos where name = lower(p_name));
+end $$;
+
+create or replace function public.host_list_photos(p_pin text) returns table (name text, kb int)
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_host(p_pin) then raise exception 'not_host'; end if;
+  return query select ph.name, (char_length(ph.data) / 1024)::int from private.photos ph order by ph.name;
+end $$;
+
+create or replace function public.host_delete_photo(p_pin text, p_name text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_host(p_pin) then raise exception 'not_host'; end if;
+  delete from private.photos where name = lower(p_name);
+end $$;
+
 -- ---------- who may call what ----------
 revoke all on function private.set_host_pin(text), private.is_host(text) from public, anon, authenticated;
 
@@ -202,12 +235,16 @@ revoke all on function
   public.server_time(), public.join_team(text,text,text), public.submit_answer(text,text,jsonb),
   public.host_check(text), public.host_set_state(text,jsonb), public.host_reset(text),
   public.host_get_questions(text), public.host_save_questions(text,jsonb),
-  public.host_answers(text), public.host_mark(text,text,text,boolean)
+  public.host_answers(text), public.host_mark(text,text,text,boolean),
+  public.host_save_photo(text,text,text), public.host_get_photo(text,text),
+  public.host_list_photos(text), public.host_delete_photo(text,text)
 from public;
 
 grant execute on function
   public.server_time(), public.join_team(text,text,text), public.submit_answer(text,text,jsonb),
   public.host_check(text), public.host_set_state(text,jsonb), public.host_reset(text),
   public.host_get_questions(text), public.host_save_questions(text,jsonb),
-  public.host_answers(text), public.host_mark(text,text,text,boolean)
+  public.host_answers(text), public.host_mark(text,text,text,boolean),
+  public.host_save_photo(text,text,text), public.host_get_photo(text,text),
+  public.host_list_photos(text), public.host_delete_photo(text,text)
 to anon, authenticated;
