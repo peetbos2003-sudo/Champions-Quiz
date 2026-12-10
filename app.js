@@ -5,8 +5,9 @@ const SUPA_URL="https://lgeqzsdurewtjvqticho.supabase.co";
 const SUPA_KEY="sb_publishable_vQxOpKXbaaRzGy-l8yen0g_zAB3ithw";
 
 const SLOTS=[
-  {id:"t1",c:"#e0b85c",l:"I"},{id:"t2",c:"#8fcdf2",l:"II"},{id:"t3",c:"#86d3a8",l:"III"},
-  {id:"t4",c:"#e89aa8",l:"IV"},{id:"t5",c:"#c9d2e3",l:"V"}];
+  /* colours match the poker chips on the desks: green, blue, black, grey, white */
+  {id:"t1",c:"#3fae6a",l:"I",n:"Groen"},{id:"t2",c:"#4a90e2",l:"II",n:"Blauw"},{id:"t3",c:"#15171c",l:"III",n:"Zwart",t:"#eef2fa"},
+  {id:"t4",c:"#8f98a8",l:"IV",n:"Grijs"},{id:"t5",c:"#ffffff",l:"V",n:"Wit"}];
 const LET=["A","B","C","D","E","F"];
 const DEMO=[
  {id:"q1",round:"Demo · Kerst",type:"mc",nl:"In welk land is de traditie van de kerstboom ontstaan?",en:"In which country did the Christmas tree tradition begin?",options:[{nl:"Duitsland",en:"Germany"},{nl:"Engeland",en:"England"},{nl:"Zweden",en:"Sweden"},{nl:"Nederland",en:"The Netherlands"}],answer:0,points:1,seconds:30},
@@ -24,7 +25,7 @@ const sb=window.supabase?window.supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{p
 
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const slotOf=id=>SLOTS.find(s=>s.id===id)||SLOTS[0];
-const dot=id=>`<i class="dot" style="background:${slotOf(id).c}"></i>`;
+const dot=id=>`<i class="dot" style="background:${slotOf(id).c};box-shadow:0 0 0 1.5px rgba(238,242,250,.75)"></i>`;
 const norm=s=>String(s??"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]/g,"");
 const secs=ms=>(Math.max(0,ms)/1000).toFixed(1).replace(".",",")+"s";
 const ord=n=>n===1?"1e":n+"e";
@@ -512,7 +513,7 @@ function viewTeam(){
     const taken=id=>S.teams[id]&&!(S.me&&S.me.slot===id);
     body=`${brand(false)}<div class="panel"><h2>Meld je team aan<br><span class="en" style="font-size:.8em;font-weight:400">Register your team</span></h2>
       <p class="note">Eén telefoon per team. Kies een kleur:</p>
-      <div class="slotpick">${SLOTS.map(s=>`<button data-pick="${s.id}" aria-pressed="${S.pick===s.id}" ${taken(s.id)?"disabled":""} style="background:${s.c};color:#0b1730" aria-label="Kleur ${s.l}${taken(s.id)?" (bezet)":""}">${taken(s.id)?"✕":s.l}</button>`).join("")}</div>
+      <div class="slotpick">${SLOTS.map(s=>`<button data-pick="${s.id}" aria-pressed="${S.pick===s.id}" ${taken(s.id)?"disabled":""} style="background:${s.c};color:${s.t||"#0b1730"};box-shadow:0 0 0 1.5px rgba(238,242,250,.6)" aria-label="${s.n}${taken(s.id)?" (bezet)":""}">${taken(s.id)?"✕":s.n}</button>`).join("")}</div>
       <label class="f" for="teamname">Teamnaam · <span class="en">Team name</span><input class="in" id="teamname" maxlength="24" autocomplete="off" placeholder="bijv. De Rendieren"></label>
       ${err}<button class="btn" data-act="join" ${S.busy?"disabled":""}>${S.busy?"Bezig…":"Doe mee ✦"}</button></div>`;
   }else if(p==="lobby"){
