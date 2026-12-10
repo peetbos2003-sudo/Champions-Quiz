@@ -192,7 +192,9 @@ input.in:focus{border-color:var(--gold);outline:none}
 .rowbtns .btn{flex:1}
 
 
-.qtext{max-width:none!important}.qtext h2{max-width:24ch}
+.qtext{max-width:none!important}.qtext h2{max-width:none;font-size:clamp(1.6rem,3.4vw,3.6rem)}
+.qtext.long h2{font-size:clamp(1.4rem,2.7vw,2.9rem)}
+.hl{color:#5fd38a;font-weight:700}
 .withphoto{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:3vw;align-items:start}
 .withphoto .qtext h2{font-size:clamp(1.4rem,2.9vw,3rem)}
 .withphoto .qtext p{font-size:clamp(.95rem,1.5vw,1.5rem)}

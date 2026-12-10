@@ -24,6 +24,9 @@ const app=document.getElementById("app");
 const sb=window.supabase?window.supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:false}}):null;
 
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* *word* in a question is shown in green */
+const hl=s=>esc(s).replace(/\*([^*]+)\*/g,'<span class="hl">$1</span>');
+const plain=s=>String(s??"").replace(/\*([^*]+)\*/g,"$1");
 const slotOf=id=>SLOTS.find(s=>s.id===id)||SLOTS[0];
 const dot=id=>`<i class="dot" style="background:${slotOf(id).c};box-shadow:0 0 0 1.5px rgba(238,242,250,.75)"></i>`;
 const norm=s=>String(s??"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]/g,"");
@@ -108,7 +111,7 @@ function correctText(q){
   if(q.type==="multi")return (q.answer||[]).join(" · ")||"(nog geen antwoord)";
   return String(q.answer||"(nog geen antwoord)");
 }
-function publicQ(q,i){return {id:q.id,round:q.round||"",type:q.type,nl:q.nl,en:q.en||"",options:q.type==="mc"?q.options:undefined,count:q.type==="multi"?q.count:undefined,
+function publicQ(q,i){return {id:q.id,round:q.round||"",type:q.type,nl:q.nl,en:q.en||"",options:q.type==="mc"?q.options:undefined,count:q.type==="multi"?q.count:undefined,labels:q.type==="multi"&&q.labels?q.labels:undefined,
   seconds:q.seconds||30,points:q.points??1,unit:q.unit||"",margin:q.margin?marginText(q).trim():"",photo:q.photo||"",index:S.questions.slice(0,i).filter(x=>!x.reserve&&!x.warmup).length,total:S.questions.filter(x=>!x.reserve&&!x.warmup).length,reserve:!!q.reserve,warmup:!!q.warmup}}
 function revealFor(q){if(q.warmup)return {qid:q.id,answer:null,text:"Elk antwoord is goed",results:qResult(q)};
   return {qid:q.id,answer:q.type==="estimate"?q.answer:q.type==="mc"?q.answer:q.type==="multi"?q.answer:String(q.answer),text:correctText(q)+(q.type==="estimate"||q.type==="open"?marginText(q):""),results:qResult(q)}}
@@ -178,9 +181,11 @@ function parseSheet(text){
       if(!ans)q.warn.push("Geen juiste antwoord");else if(!isFinite(n))q.warn.push(`Antwoord "${ans}" is geen getal`);
     }else if(q.type==="multi"){
       q.answer=splitList(ans);
-      const cnt=parseNum(c(10));q.count=isFinite(cnt)&&cnt>0?Math.min(cnt,6):Math.max(1,Math.min(q.answer.length||2,6));
+      const cnt=parseNum(c(10));
+      if(c(10)&&!isFinite(cnt)){q.labels=splitList(c(10)).slice(0,6);q.count=q.labels.length}
+      else q.count=isFinite(cnt)&&cnt>0?Math.min(cnt,6):Math.max(1,Math.min(q.answer.length||2,6));
       if(!q.answer.length)q.warn.push("Geen juiste antwoorden");
-      if(!isFinite(cnt))q.warn.push(`Aantal antwoorden niet ingevuld, ${q.count} gebruikt`);
+      if(!c(10))q.warn.push(`Aantal antwoorden niet ingevuld, ${q.count} gebruikt`);
     }else{
       q.answer=ans;if(!ans)q.warn.push("Geen juiste antwoord");
     }
@@ -452,12 +457,12 @@ function beamerQuestion(reveal,preview){
   if(!c)return `<div class="stage">${brand()}<p class="kind" style="text-align:center">Er zijn nog geen vragen geladen. Laad ze via de afstandsbediening.</p></div>`;
   const timer=reveal||preview?"":`<div class="timer" id="timer"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="rgba(238,242,250,.12)" stroke-width="6"/><circle id="tring" cx="50" cy="50" r="44" fill="none" stroke="#e0b85c" stroke-width="6" stroke-linecap="round" stroke-dasharray="276.46" stroke-dashoffset="0"/></svg><div class="t-txt tab" id="ttxt"></div></div>`;
   const head=`<div class="qhead"><div class="eyebrow">${preview?"Voorbeeld · ":""}${qLabel(c)}</div>${timer}</div>`;
-  const text=`<div class="qtext"><h2>${esc(c.nl)}</h2>${c.en?`<p class="en">${esc(c.en)}</p>`:""}</div>`;
+  const text=`<div class="qtext ${plain(c.nl).length>70?"long":""}"><h2>${hl(c.nl)}</h2>${c.en?`<p class="en">${hl(c.en)}</p>`:""}</div>`;
   let body="";const r=S.state?.reveal;
   if(c.type==="mc")body=optsHtml(c,reveal);
   else if(!reveal){
     body=c.type==="estimate"?(c.margin?`<p class="kind"><b>Schatvraag</b> · binnen ${esc(c.margin)} is goed <span class="en">· within ${esc(c.margin)} counts</span></p>`:`<p class="kind"><b>Schatvraag</b> · wie er het dichtst bij zit, wint <span class="en">· closest wins</span></p>`)
-      :c.type==="multi"?`<p class="kind"><b>Meerdere antwoorden</b> · noem er ${c.count} <span class="en">· name ${c.count}</span></p>`
+      :c.type==="multi"?(c.labels?`<p class="kind"><b>Twee antwoorden</b> · ${c.labels.map(esc).join(" + ")}</p>`:`<p class="kind"><b>Meerdere antwoorden</b> · noem er ${c.count} <span class="en">· name ${c.count}</span></p>`)
       :`<p class="kind"><b>Open vraag</b> · typ jullie antwoord <span class="en">· type your answer</span></p>`;
   }else if(r){
     const res=Object.entries(r.results||{}),big=c.type==="multi"?`<div class="answer-list">${esc(r.text)}</div>`:`<div class="answer-big tab">${esc(r.text)}</div>`;
@@ -524,7 +529,7 @@ function viewTeam(){
     body=`${top}<div class="panel lockedcard"><div class="spark">✦</div><h2>Jullie zijn binnen</h2><p>Als ${ord(pos)} team aangemeld. Kijk naar het grote scherm; de quiz begint zo.</p><p class="en">You're in. Watch the big screen.</p></div>`;
   }else if((p==="question"||p==="reveal")&&c){
     const sent=mySent(c.id),lock=lockinsFor(c.id),myLock=lock.find(l=>l.slot===t.slot);
-    const head=`<div class="eyebrow">${esc(c.round||"")} · Vraag ${c.index+1}</div><h2>${esc(c.nl)}</h2>${c.en?`<p class="en">${esc(c.en)}</p>`:""}`;
+    const head=`<div class="eyebrow">${esc(c.round||"")} · Vraag ${c.index+1}</div><h2>${hl(c.nl)}</h2>${c.en?`<p class="en">${hl(c.en)}</p>`:""}`;
     if(p==="reveal"){
       const r=S.state?.reveal?.results?.[t.slot];
       if(c.warmup)body=`${top}<div class="panel result ok"><div class="big">Klaar voor de start!</div><p>Jullie telefoon werkt. Dit was de testvraag: elk antwoord is goed en er zijn geen punten te verdienen.</p><p class="en">Your phone works. This was the test question; no points.</p></div>`;
@@ -538,7 +543,7 @@ function viewTeam(){
       let input="";
       if(late)input=`<p class="err">De tijd is om. · <span class="en">Time's up.</span></p>`;
       else if(c.type==="mc")input=`<div class="abtns">${c.options.map((o,i)=>`<button class="abtn" data-sel="${i}" aria-pressed="${S.draft[c.id]===i}"><span class="let">${LET[i]}</span><span>${esc(o.nl)}${o.en?`<small>${esc(o.en)}</small>`:""}</span></button>`).join("")}</div><button class="btn" data-act="send" ${S.draft[c.id]===undefined||S.busy?"disabled":""}>${S.busy?"Bezig…":"Zet vast ✦"}</button>`;
-      else if(c.type==="multi")input=`<div class="multi">${Array.from({length:c.count||2},(_,k)=>`<label class="f" for="ans-${esc(c.id)}-${k}">Antwoord ${k+1}<input class="in" id="ans-${esc(c.id)}-${k}" autocomplete="off"></label>`).join("")}</div><button class="btn" data-act="send" ${S.busy?"disabled":""}>${S.busy?"Bezig…":"Zet vast ✦"}</button>`;
+      else if(c.type==="multi")input=`<div class="multi">${Array.from({length:c.count||2},(_,k)=>`<label class="f" for="ans-${esc(c.id)}-${k}">${c.labels&&c.labels[k]?esc(c.labels[k]):"Antwoord "+(k+1)}<input class="in" id="ans-${esc(c.id)}-${k}" autocomplete="off"></label>`).join("")}</div><button class="btn" data-act="send" ${S.busy?"disabled":""}>${S.busy?"Bezig…":"Zet vast ✦"}</button>`;
       else input=`<label class="f" for="ans-${esc(c.id)}">${c.type==="estimate"?"Jullie schatting"+(c.unit?" ("+esc(c.unit)+")":""):"Jullie antwoord"}<input class="in" id="ans-${esc(c.id)}" ${c.type==="estimate"?'inputmode="decimal"':""} autocomplete="off"></label><button class="btn" data-act="send" ${S.busy?"disabled":""}>${S.busy?"Bezig…":"Zet vast ✦"}</button>`;
       body=`${top}<div class="tbar"><i id="ptbar"></i></div><div class="panel">${head}</div>${input}${err}`;
     }
@@ -560,7 +565,7 @@ function questionList(){
     const type={mc:"Meerkeuze",open:"Open",estimate:"Schatting",multi:`Meerdere (${q.count})`}[q.type]||q.type;
     const on=phase()==="preview"&&curIdx()===i;
     return head+`<li class="qitem ${on?"on":""}"><div class="qmeta"><span class="tab">${i+1}</span> · ${type} · ${q.points??1} pt · ${q.seconds||30}s${q.photo?` · 📷 ${esc(q.photo)}`:""}</div>
-      <div class="qq">${esc(q.nl)}</div><div class="qa">Antwoord: <span class="secret">${esc(correctText(q))}${esc(q.type==="estimate"||q.type==="open"?marginText(q):"")}</span></div>
+      <div class="qq">${hl(q.nl)}</div><div class="qa">Antwoord: <span class="secret">${esc(correctText(q))}${esc(q.type==="estimate"||q.type==="open"?marginText(q):"")}</span></div>
       ${q.note?`<div class="note">📝 ${esc(q.note)}</div>`:""}
       ${warn.length?`<div class="qwarn">⚠ ${warn.map(esc).join(" · ")}</div>`:""}
       ${canPrev?`<div class="mbtns"><button data-prev="${i}">Toon op beamer</button><button data-prev="${i}" data-ans="1">Met antwoord</button></div>`:""}</li>`}).join("")}</ol>`;
@@ -585,7 +590,7 @@ function viewRemote(){
   let qPanel="";
   if(q&&c&&(p==="question"||p==="reveal")){
     const as=hostAns(q.id),res=qResult(q);
-    qPanel=`<div class="panel"><div class="eyebrow">Vraag ${curIdx()+1} / ${S.questions.length}</div><h2>${esc(q.nl)}</h2><p>Antwoord: <span class="secret">${esc(correctText(q))}${esc(marginText(q))}</span></p>${q.note?`<p class="note">📝 ${esc(q.note)}</p>`:""}
+    qPanel=`<div class="panel"><div class="eyebrow">Vraag ${curIdx()+1} / ${S.questions.length}</div><h2>${hl(q.nl)}</h2><p>Antwoord: <span class="secret">${esc(correctText(q))}${esc(marginText(q))}</span></p>${q.note?`<p class="note">📝 ${esc(q.note)}</p>`:""}
       <div class="mlist">${as.map(a=>{const ok=res[a.slot]?.correct,v=q.type==="mc"?LET[a.value]:Array.isArray(a.value)?a.value.map((x,k)=>`<span class="${res[a.slot]?.parts?.[k]?"mark-ok":"mark-no"}">${esc(x)}</span>`).join(" · "):esc(a.value);
         return `<div class="mrow"><div><div class="who">${dot(a.slot)}<span>${esc(S.teams[a.slot]?.name)}</span><span class="note tab">${secs(a.ms)}</span></div><div class="val">${v} ${q.type==="multi"?`<b class="tab">+${res[a.slot]?.pts||0}</b>`:(ok?'<span class="mark-ok">✓</span>':'<span class="mark-no">✗</span>')}</div></div>
         ${q.type!=="mc"?`<div class="mbtns"><button class="y" data-mark="${esc(a.qid)}|${a.slot}" data-v="1" aria-pressed="${a.mark===true}">Goed</button><button class="n" data-mark="${esc(a.qid)}|${a.slot}" data-v="0" aria-pressed="${a.mark===false}">Fout</button></div>`:""}</div>`}).join("")||`<p class="note">Nog geen antwoorden.</p>`}</div>
