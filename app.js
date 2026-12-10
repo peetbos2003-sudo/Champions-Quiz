@@ -80,6 +80,7 @@ function isCorrect(q,a){
 function qResult(q){
   const as=hostAns(q.id),res={},pts=q.points??1;
   as.forEach(a=>res[a.slot]={pts:0,correct:false,value:a.value,ms:a.ms});
+  if(q.warmup){for(const k in res)res[k].correct=true;return res} /* test question: any answer is fine, no points */
   if(q.type==="estimate"){
     const nums=as.filter(a=>a.value!==""&&a.value!==null&&isFinite(+a.value));
     let winners;
@@ -109,7 +110,8 @@ function correctText(q){
 }
 function publicQ(q,i){return {id:q.id,round:q.round||"",type:q.type,nl:q.nl,en:q.en||"",options:q.type==="mc"?q.options:undefined,count:q.type==="multi"?q.count:undefined,
   seconds:q.seconds||30,points:q.points??1,unit:q.unit||"",margin:q.margin?marginText(q).trim():"",photo:q.photo||"",index:S.questions.slice(0,i).filter(x=>!x.reserve&&!x.warmup).length,total:S.questions.filter(x=>!x.reserve&&!x.warmup).length,reserve:!!q.reserve,warmup:!!q.warmup}}
-function revealFor(q){return {qid:q.id,answer:q.type==="estimate"?q.answer:q.type==="mc"?q.answer:q.type==="multi"?q.answer:String(q.answer),text:correctText(q)+(q.type==="estimate"||q.type==="open"?marginText(q):""),results:qResult(q)}}
+function revealFor(q){if(q.warmup)return {qid:q.id,answer:null,text:"Elk antwoord is goed",results:qResult(q)};
+  return {qid:q.id,answer:q.type==="estimate"?q.answer:q.type==="mc"?q.answer:q.type==="multi"?q.answer:String(q.answer),text:correctText(q)+(q.type==="estimate"||q.type==="open"?marginText(q):""),results:qResult(q)}}
 
 /* ---------- questions from the sheet (copy rows, paste in the remote) ---------- */
 function splitTSV(text){
@@ -405,7 +407,8 @@ function lockRail(reveal){
     const key=c.id+t.slot,isNew=a&&!S.seen.has(key);if(a)S.seen.add(key);if(isNew&&!reveal)anyNew=true;
     let st=`<span class="ls waiting">denkt na</span>`;
     if(a)st=`<span class="ls tab">${ord(i+1)} · ${secs(a.ms)}</span>`;
-    if(reveal){const r=res[t.slot];st=`<span class="pts tab ${r&&r.pts?"":"zero"}">+${r?r.pts:0}${r?.speed?' <span class="note">⚡ snelst</span>':""}</span>`}
+    if(reveal&&c.warmup)st=`<span class="ls">${a?"✓ klaar":"nog niet binnen"}</span>`;
+    else if(reveal){const r=res[t.slot];st=`<span class="pts tab ${r&&r.pts?"":"zero"}">+${r?r.pts:0}${r?.speed?' <span class="note">⚡ snelst</span>':""}</span>`}
     return `<div class="lock ${a?"in":""} ${isNew?"pop":""}"><div class="ln">${dot(t.slot)}<span>${esc(t.name)}</span></div>${st}</div>`;
   });
   if(anyNew)setTimeout(()=>play("tick"),0);
@@ -435,7 +438,7 @@ function optsHtml(c,reveal){
   const r=S.state?.reveal;
   return `<div class="opts">${(c.options||[]).map((o,i)=>{
     const who=reveal&&r?Object.entries(r.results||{}).filter(([,v])=>Number(v.value)===i).map(([s])=>`<span class="chip">${dot(s)}${esc(S.teams[s]?.name)}</span>`).join(""):"";
-    const cls=reveal&&r?(i===r.answer?"win":"dim"):"";
+    const cls=reveal&&r&&!c.warmup?(i===r.answer?"win":"dim"):"";
     return `<div class="opt ${cls}"><span class="let">${LET[i]}</span><div>${esc(o.nl)}${o.en?`<span class="o-en en">${esc(o.en)}</span>`:""}${who?`<div class="who">${who}</div>`:""}</div></div>`}).join("")}</div>`;
 }
 function qLabel(c){return c.warmup?"Testvraag · telt niet mee":c.reserve?"Reservevraag":`${esc(c.round||"Ronde")} · Vraag ${c.index+1} / ${c.total}`}
@@ -524,7 +527,8 @@ function viewTeam(){
     const head=`<div class="eyebrow">${esc(c.round||"")} · Vraag ${c.index+1}</div><h2>${esc(c.nl)}</h2>${c.en?`<p class="en">${esc(c.en)}</p>`:""}`;
     if(p==="reveal"){
       const r=S.state?.reveal?.results?.[t.slot];
-      body=`${top}<div class="panel result ${r&&r.pts?"ok":"no"}"><div class="big">${r&&r.pts?"+"+r.pts+" punt"+(r.pts>1?"en":""):"Helaas"}</div>${r?.speed?`<p>⚡ Snelste goede antwoord!</p>`:""}<p class="note">Juiste antwoord · <span class="en">Answer</span></p><p><b>${esc(S.state?.reveal?.text||"")}</b></p></div>`;
+      if(c.warmup)body=`${top}<div class="panel result ok"><div class="big">Klaar voor de start!</div><p>Jullie telefoon werkt. Dit was de testvraag: elk antwoord is goed en er zijn geen punten te verdienen.</p><p class="en">Your phone works. This was the test question; no points.</p></div>`;
+      else body=`${top}<div class="panel result ${r&&r.pts?"ok":"no"}"><div class="big">${r&&r.pts?"+"+r.pts+" punt"+(r.pts>1?"en":""):"Helaas"}</div>${r?.speed?`<p>⚡ Snelste goede antwoord!</p>`:""}<p class="note">Juiste antwoord · <span class="en">Answer</span></p><p><b>${esc(S.state?.reveal?.text||"")}</b></p></div>`;
     }else if(myLock||S.draft["sent-"+c.id]!==undefined){
       const pos=lock.findIndex(a=>a.slot===t.slot)+1;
       const shown=sent===undefined?"":c.type==="mc"?LET[sent]+". "+esc(c.options[sent]?.nl):Array.isArray(sent)?sent.map(esc).join(", "):esc(sent);
