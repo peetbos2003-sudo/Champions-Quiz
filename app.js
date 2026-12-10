@@ -5,9 +5,9 @@ const SUPA_URL="https://lgeqzsdurewtjvqticho.supabase.co";
 const SUPA_KEY="sb_publishable_vQxOpKXbaaRzGy-l8yen0g_zAB3ithw";
 
 const SLOTS=[
-  /* colours match the poker chips on the desks: green, blue, black, grey, white */
+  /* colours match the poker chips on the desks: green, blue, black, silver, white */
   {id:"t1",c:"#3fae6a",l:"I",n:"Groen"},{id:"t2",c:"#4a90e2",l:"II",n:"Blauw"},{id:"t3",c:"#15171c",l:"III",n:"Zwart",t:"#eef2fa"},
-  {id:"t4",c:"#8f98a8",l:"IV",n:"Grijs"},{id:"t5",c:"#ffffff",l:"V",n:"Wit"}];
+  {id:"t4",c:"#b9c2d0",l:"IV",n:"Zilver"},{id:"t5",c:"#ffffff",l:"V",n:"Wit"}];
 const LET=["A","B","C","D","E","F"];
 const DEMO=[
  {id:"q1",round:"Demo · Kerst",type:"mc",nl:"In welk land is de traditie van de kerstboom ontstaan?",en:"In which country did the Christmas tree tradition begin?",options:[{nl:"Duitsland",en:"Germany"},{nl:"Engeland",en:"England"},{nl:"Zweden",en:"Sweden"},{nl:"Nederland",en:"The Netherlands"}],answer:0,points:1,seconds:30},
