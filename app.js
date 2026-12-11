@@ -157,7 +157,7 @@ function parseSheet(text){
     const round=c(0).replace(/[:\s]+$/,"");
     const q={id:"q"+(list.length+1),round,type:type||"mc",nl:nlq,en:c(14),note:c(15),warn:[]};
     if(!type)q.warn.push(`Onbekend type "${c(1)}", als meerkeuze gelezen`);
-    q.reserve=/^(extra|reserve)/i.test(round);
+    q.reserve=/^(extra|reserve|bonus)/i.test(round);
     q.warmup=/^test/i.test(round);
     const pts=parseNum(c(11)),sec=parseNum(c(12));
     q.points=isFinite(pts)?pts:(q.warmup?0:q.type==="estimate"?2:1);
@@ -446,7 +446,7 @@ function optsHtml(c,reveal){
     const cls=reveal&&r&&!c.warmup?(i===r.answer?"win":"dim"):"";
     return `<div class="opt ${cls}"><span class="let">${LET[i]}</span><div>${esc(o.nl)}${o.en?`<span class="o-en en">${esc(o.en)}</span>`:""}${who?`<div class="who">${who}</div>`:""}</div></div>`}).join("")}</div>`;
 }
-function qLabel(c){return c.warmup?"Testvraag · telt niet mee":c.reserve?"Reservevraag":`${esc(c.round||"Ronde")} · Vraag ${c.index+1} / ${c.total}`}
+function qLabel(c){return c.warmup?"Testvraag · telt niet mee":c.reserve?(/^bonus/i.test(c.round||"")?"Bonusvraag":"Reservevraag"):`${esc(c.round||"Ronde")} · Vraag ${c.index+1} / ${c.total}`}
 function photoBlock(c){
   if(!c.photo)return "";
   const src=photoSrc(c.photo);
